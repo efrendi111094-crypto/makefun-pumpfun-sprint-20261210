@@ -5,9 +5,11 @@ Strategy, in plain words:
     6 batches, or a fresh coin that surged >=8% within its first 4 batches.
   * Small fixed size (0.4 SOL) so the 10 SOL bankroll cycles through many
     coins; never more than 5 open positions.
-  * Exit fast: take profit at +20%, stop loss at -12%, trailing exit -8%
+  * Exit fast: take profit at +15%, stop loss at -10%, trailing exit -8%
     from the peak while in profit, a 60-batch time exit, and an exit when
     the bonding curve is nearly complete (real SOL reserves >= 70 SOL).
+  * Only buy while the move is still rising on the latest batch, so a
+    momentum signal that already reversed does not get chased.
   * A 30-batch cooldown stops the bot re-buying a coin it just sold.
   * Fully deterministic: mints are scanned in sorted order, no randomness,
     no clock, no network. One JSON reply per batch, echoing its seq.
@@ -25,8 +27,8 @@ MOMENTUM_WINDOW = 6
 MOMENTUM_MIN = 0.04                 # +4% over the window
 FRESH_WINDOW = 4
 FRESH_MIN = 0.08                    # +8% since first seen
-TAKE_PROFIT = 1.20
-STOP_LOSS = 0.88
+TAKE_PROFIT = 1.15
+STOP_LOSS = 0.90
 TRAIL_DROP = 0.92                   # sell if price falls 8% off its peak
 MAX_HOLD_BATCHES = 60
 COOLDOWN_BATCHES = 30
@@ -192,6 +194,8 @@ def main():
                     continue
                 now = hist[-1]
                 ref = hist[-MOMENTUM_WINDOW]
+                if now <= hist[-2]:
+                    continue  # move already reversing; do not chase it
                 fresh = seq - first_seen.get(mint, seq) <= FRESH_WINDOW
                 surge = now >= hist[0] * (1.0 + FRESH_MIN)
                 momentum = ref > 0 and now >= ref * (1.0 + MOMENTUM_MIN)
